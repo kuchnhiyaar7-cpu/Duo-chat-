@@ -1,0 +1,59 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v1
+
+      - name: Extract project files
+        run: |
+          unzip '*.zip' -d project_files
+          cd project_files && mv DuoChat/* . || true
+
+      - name: Setup Capacitor Wrapper
+        run: |
+          cd android-shell
+          npm install
+          npx cap add android || true
+          # Update capacitor config with published URL
+          sed -i 's|"server": {|"server": { "url": "https://pura-preview-parade.lovable.app/",|g' capacitor.config.json || true
+          npx cap sync android
+
+      - name: Grant execute permission for gradlew
+        run: |
+          cd android-shell/android
+          chmod +x gradlew
+
+      - name: Build Debug APK
+        run: |
+          cd android-shell/android
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: android-shell/android/app/build/outputs/apk/debug/app-debug.apk
+          
